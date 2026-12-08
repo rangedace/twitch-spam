@@ -5,11 +5,23 @@ const maxQueueSize = 256;
 const maxAttempts = 5;
 const connectionErrors = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT']);
 
+function escapeCommand(command, limit) {
+  const clean = command.toWellFormed().replace(/[\p{C}]/gu, '');
+  const shortened = clean.length > limit ? `${clean.slice(0, limit - 1).toWellFormed()}…` : clean;
+  return shortened.replace(/[\\`*_~|\[\]<>]/g, '\\$&');
+}
+
+function commandField(alert) {
+  if (!alert.variants) return { name: 'Commande', value: escapeCommand(alert.command, 512) };
+
+  const lines = alert.variants.map(([command, count]) => `${escapeCommand(command, 80)} × ${count}`);
+  const omitted = alert.variantCount - lines.length;
+  if (omitted > 0) lines.push(`… et ${omitted} de plus`);
+  return { name: 'Commandes correspondantes', value: lines.join('\n') };
+}
+
 export function discordPayload(alert, timezone) {
   const url = `https://www.twitch.tv/${encodeURIComponent(alert.channel)}`;
-  const command = alert.command.toWellFormed().slice(0, 512).toWellFormed()
-    .replace(/[\p{C}]/gu, '')
-    .replace(/[\\`*_~|\[\]<>]/g, '\\$&');
   const detectedAt = new Date(alert.detectedAt);
   const formattedDate = new Intl.DateTimeFormat('fr-FR', {
     timeZone: timezone,
@@ -24,10 +36,11 @@ export function discordPayload(alert, timezone) {
       url,
       color: 0x9146ff,
       fields: [
-        { name: 'Commande', value: command },
+        commandField(alert),
         { name: 'Messages', value: String(alert.totalMessages), inline: true },
         { name: 'Utilisateurs uniques', value: String(alert.uniqueUsers), inline: true },
         { name: 'Durée', value: `${duration} s`, inline: true },
+        { name: 'Live', value: `[Ouvrir le live sur Twitch](${url})` },
       ],
       footer: { text: `Détecté le ${formattedDate}` },
       timestamp: detectedAt.toISOString(),

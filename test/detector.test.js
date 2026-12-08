@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { RE2JS } from 're2js';
 import { Detector } from '../src/detector.js';
 
 function fixture(overrides = {}) {
@@ -103,4 +104,51 @@ test('les doublons Twitch ne comptent pas et Shared Chat reste indépendant par 
   assert.equal(f.say('1', '!raid', '30', { ...ids, deliveryId: 'other-channel' }), undefined);
   assert.equal(f.say('1').totalMessages, 2);
   assert.equal(f.say('1', '!raid', '30').totalMessages, 2);
+});
+
+test('le regex regroupe !cat et !car pour sept utilisateurs sur une seule chaîne', () => {
+  const f = fixture({ commandRegex: RE2JS.compile('^!ca[tr]$') });
+  assert.equal(f.say('8', '!can'), undefined);
+  assert.equal(f.say('9', '!car', '30'), undefined);
+  for (let user = 1; user <= 6; user++) {
+    f.at(user * 4000);
+    const text = user <= 4 ? '!CAT arguments' : '!car';
+    assert.equal(f.say(String(user), text), undefined);
+  }
+  f.at(30000);
+  const alert = f.say('7', '!car');
+  assert.equal(alert.channel, 'streamer20');
+  assert.equal(alert.uniqueUsers, 7);
+  assert.equal(alert.totalMessages, 7);
+  assert.deepEqual(alert.variants, [['!cat', 4], ['!car', 3]]);
+  assert.equal(alert.variantCount, 2);
+  assert.equal(f.say('10', '!cat', '30'), undefined);
+});
+
+test('les utilisateurs et le cooldown sont communs aux variantes et limités à leur chaîne', () => {
+  const f = fixture({ threshold: 2, commandRegex: RE2JS.compile('^!ca[tr]$') });
+  assert.equal(f.say('1', '!cat'), undefined);
+  assert.equal(f.say('1', '!car'), undefined);
+  const alert = f.say('2', '!cat');
+  assert.equal(alert.totalMessages, 3);
+  assert.equal(alert.uniqueUsers, 2);
+  assert.equal(f.say('3', '!car'), undefined);
+  assert.equal(f.say('1', '!car', '30'), undefined);
+  assert.equal(f.say('2', '!cat', '30').channel, 'streamer30');
+});
+
+test('le regex respecte les filtres et les variantes expirent avec leurs messages', () => {
+  const f = fixture({
+    threshold: 2,
+    commandRegex: RE2JS.compile('^!ca[a-zA-Z]$'),
+    allowlist: new Set(['!cat', '!car', '!can']),
+    blocklist: new Set(['!can']),
+  });
+  assert.equal(f.say('1', '!cat'), undefined);
+  f.at(30001);
+  assert.equal(f.say('2', '!car', '20', { user: 'NightBot' }), undefined);
+  assert.equal(f.say('3', '!can'), undefined);
+  assert.equal(f.say('4', '!cap'), undefined);
+  assert.equal(f.say('5', '!car'), undefined);
+  assert.deepEqual(f.say('6', '!car').variants, [['!car', 2]]);
 });

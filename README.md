@@ -107,6 +107,7 @@ Modifiez `TWITCH_CHANNELS` en utilisant les identifiants visibles dans les URL T
 | `TWITCH_CHANNELS` | Obligatoire | De 1 à 100 identifiants de chaînes Twitch distincts, séparés par des virgules. |
 | `DISCORD_WEBHOOK_URL` | Obligatoire | URL HTTPS de webhook `discord.com`, avec `thread_id` facultatif pour cibler un fil existant. |
 | `COMMAND_PREFIX` | `!` | De 1 à 16 caractères, sensibles à la casse, sans espaces, virgules ni caractères de contrôle. |
+| `COMMAND_REGEX` | Vide | Expression RE2 appliquée au premier mot après les filtres. En la renseignant, toutes les commandes correspondantes partagent un seuil et un cooldown par chaîne. |
 | `DETECTION_THRESHOLD` | `7` | Seuil de 1 à 100 000 utilisateurs uniques ou messages selon le mode de comptage. |
 | `DETECTION_WINDOW_SECONDS` | `30` | Fenêtre glissante de 1 à 3 600 secondes. |
 | `COOLDOWN_SECONDS` | `300` | Délai de 0 à 604 800 secondes entre deux alertes pour le même couple chaîne–commande. La valeur `0` désactive le délai. |
@@ -117,7 +118,19 @@ Modifiez `TWITCH_CHANNELS` en utilisant les identifiants visibles dans les URL T
 | `LOG_LEVEL` | `info` | Niveau minimum de log parmi `debug`, `info`, `warn` et `error`. |
 | `TZ` | `Europe/Paris` | Fuseau IANA affiché dans l’embed. Son horodatage Discord natif dépend aussi des réglages du lecteur. |
 
-Le service extrait le premier mot à partir du début du message. Par exemple, `!SoNg titre` compte pour `!song`. Les listes et les pseudos ignorés sont comparés en minuscules. La fenêtre mesure le temps de réception des messages par le service. Un nouveau message après le cooldown peut déclencher une alerte si la fenêtre courante atteint le seuil. Chaque embed contient le total de messages et le nombre d’utilisateurs uniques.
+Le service extrait le premier mot à partir du début du message. Par exemple, `!SoNg titre` compte pour `!song`. Les listes et les pseudos ignorés sont comparés en minuscules. La fenêtre mesure le temps de réception des messages par le service. Un nouveau message après le cooldown peut déclencher une alerte si la fenêtre courante atteint le seuil. Chaque embed contient le total de messages, le nombre d’utilisateurs uniques et un lien **Ouvrir le live sur Twitch** vers la chaîne qui a déclenché l’alerte.
+
+### Regrouper plusieurs commandes
+
+Dans Portainer, ajoutez `COMMAND_REGEX` aux variables de la stack avec la valeur `^!ca[tr]$`. Si vous avez collé le Compose dans le Web editor, ajoutez aussi `COMMAND_REGEX: "${COMMAND_REGEX-}"` sous `environment`. Dans un fichier `.env`, utilisez des guillemets simples pour conserver les caractères de l’expression.
+
+```dotenv
+COMMAND_REGEX='^!ca[tr]$'
+```
+
+Avec les valeurs par défaut, quatre viewers qui envoient `!cat` et trois autres qui envoient `!car` dans les 30 secondes déclenchent une seule alerte sur leur chaîne. Un viewer ayant envoyé les deux variantes compte une fois dans le seuil des utilisateurs uniques. L’embed affiche jusqu’à cinq variantes avec leur nombre de messages. Avec `^!ca[a-zA-Z]$`, les autres commandes de la même forme sont aussi prises en compte.
+
+Saisissez le motif seul, sans délimiteurs `/…/`. La comparaison est insensible à la casse et les ancres `^` et `$` permettent d’exiger que le motif couvre la commande entière. `COMMAND_PREFIX` et les filtres restent appliqués. La syntaxe [RE2](https://github.com/google/re2/wiki/Syntax) accepte notamment les classes et les alternatives. Une expression syntaxiquement invalide ou non prise en charge, comme une référence arrière, entraîne une erreur de configuration au démarrage. Avec `COMMAND_REGEX` vide, chaque commande conserve son compteur et son cooldown par chaîne.
 
 ## Exploitation
 

@@ -38,9 +38,32 @@ test('429 : même alerte, délai respecté et embed sans mentions', async () => 
   const { embeds, allowed_mentions: mentions } = JSON.parse(requests[1]);
   assert.deepEqual(mentions, { parse: [] });
   assert.equal(embeds[0].url, 'https://www.twitch.tv/streamer1');
-  assert.deepEqual(embeds[0].fields.map(field => field.value), ['!raid', '9', '7', '12,5 s']);
+  assert.deepEqual(embeds[0].fields.map(field => field.value), [
+    '!raid', '9', '7', '12,5 s', '[Ouvrir le live sur Twitch](https://www.twitch.tv/streamer1)',
+  ]);
   assert.match(embeds[0].footer.text, /12:00:00/);
   assert.equal(embeds[0].timestamp, '2026-12-08T11:00:00.000Z');
+});
+
+test('Discord affiche les commandes regroupées et le lien du live de leur chaîne', async () => {
+  let embed;
+  const { discord } = fixture(async (_url, options) => {
+    [embed] = JSON.parse(options.body).embeds;
+    return Response.json({ id: '1' });
+  });
+  discord.enqueue({
+    ...alert,
+    channel: 'streamer2',
+    variants: [['!cat', 4], ['!car', 3]],
+    variantCount: 2,
+    totalMessages: 7,
+  });
+  await discord.close();
+  assert.deepEqual(embed.fields[0], { name: 'Commandes correspondantes', value: '!cat × 4\n!car × 3' });
+  assert.equal(embed.fields[1].value, '7');
+  assert.equal(embed.fields[2].value, '7');
+  assert.equal(embed.url, 'https://www.twitch.tv/streamer2');
+  assert.equal(embed.fields.at(-1).value, '[Ouvrir le live sur Twitch](https://www.twitch.tv/streamer2)');
 });
 
 test('respecte le quota signalé dans une réponse Discord réussie', async () => {

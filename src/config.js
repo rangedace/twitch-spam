@@ -1,3 +1,5 @@
+import { RE2JS } from 're2js';
+
 const loginPattern = /^[a-z0-9_]{1,25}$/;
 const levels = ['debug', 'info', 'warn', 'error'];
 const defaultIgnoredUsers = 'nightbot,streamelements,streamlabs';
@@ -65,6 +67,15 @@ export function readConfig(env = process.env) {
   if (!/^[^\s\p{C},]{1,16}$/u.test(prefix)) {
     invalid('COMMAND_PREFIX', '1 à 16 caractères, sans espaces, virgules ni caractères de contrôle');
   }
+  const regexSource = env.COMMAND_REGEX?.trim();
+  let commandRegex;
+  if (regexSource) {
+    try {
+      commandRegex = RE2JS.compile(regexSource, RE2JS.CASE_INSENSITIVE);
+    } catch {
+      invalid('COMMAND_REGEX', 'expression régulière RE2 invalide ou non prise en charge');
+    }
+  }
   const normalizedPrefix = prefix.toLowerCase();
   const commandFilter = item => item.startsWith(normalizedPrefix)
     && item.length > normalizedPrefix.length && !/\s|\p{C}/u.test(item);
@@ -92,6 +103,7 @@ export function readConfig(env = process.env) {
     channels,
     webhook,
     prefix,
+    commandRegex,
     threshold: integer('DETECTION_THRESHOLD', 7, 1, 100000),
     windowMs: integer('DETECTION_WINDOW_SECONDS', 30, 1, 3600) * 1000,
     cooldownMs: integer('COOLDOWN_SECONDS', 300, 0, 604800) * 1000,

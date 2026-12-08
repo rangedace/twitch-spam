@@ -24,8 +24,20 @@ test('configuration : valeurs explicites, filtres et valeurs par défaut', () =>
   assert.equal(config.uniqueUsersOnly, true);
   assert.equal(config.ignoredUsers.size, 0);
   assert.equal(config.allowlist.size, 0);
+  assert.equal(config.commandRegex, undefined);
   assert.equal(config.webhook.pathname, '/api/v10/webhooks/123/fakesecret');
   assert.equal(config.webhook.searchParams.get('wait'), 'true');
+});
+
+test('configuration : compile les motifs de commande et refuse les expressions invalides', () => {
+  const { commandRegex } = readConfig({ ...env, COMMAND_REGEX: '^!ca[tr]$' });
+  assert.equal(commandRegex.test('!CAT'), true);
+  assert.equal(commandRegex.test('!car'), true);
+  assert.equal(commandRegex.test('!can'), false);
+  assert.equal(readConfig({ ...env, COMMAND_REGEX: '' }).commandRegex, undefined);
+  for (const pattern of ['^[', String.raw`^!(car)\1$`]) {
+    assert.throws(() => readConfig({ ...env, COMMAND_REGEX: pattern }), /COMMAND_REGEX/);
+  }
 });
 
 test('configuration : les erreurs sont agrégées sans révéler de secret', () => {
