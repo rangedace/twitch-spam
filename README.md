@@ -49,13 +49,17 @@ Dans **Paramètres du serveur → Intégrations → Webhooks**, créez un webhoo
 
 ## 3. Déployer
 
+Le fichier `docker-compose.yml` télécharge `ghcr.io/rangedace/twitch-chat-monitor:latest`. Pour un package privé, créez un [jeton GitHub personnel classique avec `read:packages`](https://github.com/settings/tokens/new?scopes=read:packages) depuis un compte qui a accès au package. Un package public peut être téléchargé sans jeton. [Authentification et visibilité GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+
 ### Docker Compose
 
 Depuis le dossier qui contient le dépôt, copiez `.env.example` vers `.env` et renseignez les paramètres Twitch, le webhook Discord et la liste des chaînes.
 
+Si le package est privé, lancez `docker login ghcr.io --username VOTRE_IDENTIFIANT_GITHUB` et collez le jeton classique lorsque Docker demande le mot de passe.
+
 ```bash
 docker compose config --quiet
-docker compose up -d --build
+docker compose up -d
 docker compose ps
 docker compose logs -f twitch-chat-monitor
 ```
@@ -64,12 +68,10 @@ Pour arrêter le service, utilisez `docker compose down`. Le volume nommé `oaut
 
 ### Portainer
 
-1. Dans l’environnement **Docker Standalone**, ouvrez **Stacks → Add stack**, puis choisissez **Git repository**. Cette méthode donne accès au Dockerfile et au code nécessaires à la construction.
-2. Renseignez l’URL du dépôt, la référence Git et le chemin `docker-compose.yml`.
-3. Dans **Environment variables**, ajoutez les valeurs une par une ou chargez votre fichier `.env`. Le fichier Compose les transmet explicitement au conteneur.
-4. Cliquez sur **Deploy the stack**, puis ouvrez le conteneur pour consulter son état et ses logs.
-
-Pour utiliser **Web editor** ou **Upload** avec le seul fichier Compose, construisez d’abord l’image sur le moteur Docker cible ou publiez-la dans un registre accessible. Dans la copie du fichier Compose, retirez `build` et `pull_policy: build`, puis indiquez le nom de l’image dans `image`. Avec une image construite localement, utilisez `pull_policy: never`. [Déployer une stack Portainer](https://docs.portainer.io/user/docker/stacks/add)
+1. Si le package est privé, ouvrez **Registries → Add registry → Custom registry**. Renseignez `ghcr.io`, activez **Authentication** et indiquez votre identifiant GitHub et le jeton classique. Si le registre est restreint, autorisez son utilisation dans l’environnement qui héberge la stack. [Registre personnalisé Portainer](https://docs.portainer.io/admin/registries/add/custom)
+2. Dans l’environnement **Docker Standalone**, ouvrez **Stacks → Add stack**. Avec **Git repository**, indiquez le dépôt, la branche `main` et le chemin `docker-compose.yml`. Avec **Web editor** ou **Upload**, utilisez le même fichier Compose.
+3. Dans **Environment variables**, ajoutez les valeurs une par une ou chargez votre fichier `.env`.
+4. Cliquez sur **Deploy the stack**, puis ouvrez le conteneur pour consulter son état et ses logs. Redéployez la stack pour télécharger une nouvelle version de l’image. [Déployer une stack Portainer](https://docs.portainer.io/user/docker/stacks/add)
 
 ### Publier sur GitHub Container Registry
 
@@ -78,19 +80,6 @@ Le workflow GitHub Actions exécute les tests sur les pull requests vers `main` 
 1. Dans le dépôt GitHub, ouvrez **Settings → Actions → General** et vérifiez que les workflows sont autorisés et que la politique autorise les actions officielles `actions/*` et les actions Docker `docker/*` du workflow.
 2. Publiez le code et le workflow sur `main`, puis ouvrez l’onglet **Actions** du dépôt. Le job de publication demande `packages: write` et utilise le `GITHUB_TOKEN` fourni par GitHub. Aucun secret GitHub supplémentaire n’est requis.
 3. Si le package existe déjà et le push reçoit un refus d’écriture, ouvrez **Packages → twitch-chat-monitor → Package settings → Manage Actions access**. Ajoutez le dépôt `rangedace/twitch-spam` avec le rôle **Write**, puis relancez le workflow. [Authentification GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-in-a-github-actions-workflow) · [Accès des workflows au package](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#ensuring-workflow-access-to-your-package)
-
-### Déployer l’image GHCR dans Portainer
-
-1. GHCR crée le package en visibilité privée par défaut. Pour le conserver privé, créez un [jeton GitHub personnel classique avec `read:packages`](https://github.com/settings/tokens/new?scopes=read:packages) depuis un compte qui a accès au package. Un package public peut être téléchargé sans jeton. [Authentification et visibilité GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
-2. Dans Portainer, ouvrez **Registries → Add registry → Custom registry**. Renseignez `ghcr.io`, puis activez **Authentication** pour un package privé et saisissez le nom d’utilisateur GitHub et le jeton classique. Si le registre est restreint, autorisez son utilisation dans l’environnement qui héberge la stack. [Registre personnalisé Portainer](https://docs.portainer.io/admin/registries/add/custom)
-3. Dans la stack, retirez le bloc `build` et remplacez les lignes `image` et `pull_policy` par les suivantes. Conservez les variables Twitch et Discord dans la stack. [Déployer une stack Portainer](https://docs.portainer.io/user/docker/stacks/add)
-
-   ```yaml
-   image: ghcr.io/rangedace/twitch-chat-monitor:latest
-   pull_policy: always
-   ```
-
-Le workflow publie l’image. Pour prendre en compte une nouvelle version dans Portainer, redéployez la stack.
 
 ### Ajouter ou retirer des chaînes
 

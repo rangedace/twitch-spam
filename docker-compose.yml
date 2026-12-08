@@ -1,9 +1,7 @@
 services:
   twitch-chat-monitor:
-    image: twitch-chat-monitor:local
-    pull_policy: build
-    build:
-      context: .
+    image: ghcr.io/rangedace/twitch-chat-monitor:latest
+    pull_policy: always
     init: true
     restart: unless-stopped
     stop_grace_period: 20s
