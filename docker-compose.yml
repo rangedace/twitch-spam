@@ -1,0 +1,46 @@
+services:
+  twitch-chat-monitor:
+    image: twitch-chat-monitor:local
+    pull_policy: build
+    build:
+      context: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 20s
+    environment:
+      TWITCH_CLIENT_ID: "${TWITCH_CLIENT_ID}"
+      TWITCH_CLIENT_SECRET: "${TWITCH_CLIENT_SECRET}"
+      TWITCH_ACCESS_TOKEN: "${TWITCH_ACCESS_TOKEN}"
+      TWITCH_REFRESH_TOKEN: "${TWITCH_REFRESH_TOKEN}"
+      TWITCH_CHANNELS: "${TWITCH_CHANNELS}"
+      DISCORD_WEBHOOK_URL: "${DISCORD_WEBHOOK_URL}"
+      COMMAND_PREFIX: "${COMMAND_PREFIX-!}"
+      DETECTION_THRESHOLD: "${DETECTION_THRESHOLD-7}"
+      DETECTION_WINDOW_SECONDS: "${DETECTION_WINDOW_SECONDS-30}"
+      COOLDOWN_SECONDS: "${COOLDOWN_SECONDS-300}"
+      UNIQUE_USERS_ONLY: "${UNIQUE_USERS_ONLY-true}"
+      COMMAND_ALLOWLIST: "${COMMAND_ALLOWLIST-}"
+      COMMAND_BLOCKLIST: "${COMMAND_BLOCKLIST-}"
+      IGNORED_USERS: "${IGNORED_USERS-nightbot,streamelements,streamlabs}"
+      LOG_LEVEL: "${LOG_LEVEL-info}"
+      TZ: "${TZ-Europe/Paris}"
+    volumes:
+      - oauth-tokens:/app/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "src/healthcheck.js"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  oauth-tokens:

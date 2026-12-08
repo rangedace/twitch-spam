@@ -1,0 +1,17 @@
+{
+  "name": "twitch-chat-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Alertes Discord pour les commandes fréquentes dans les chats Twitch.",
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.0 <27"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ws": "^8.21.0"
+  }
+}
